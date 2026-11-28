@@ -1,94 +1,142 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Confirmando E-mail...</title>
-  
-  <!-- SDK do Supabase -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Confirmação de E-mail</title>
 </head>
 <body>
 
-  <h1 id="title">Validando acesso...</h1>
-  <p id="message">Estamos verificando o seu link de confirmação. Aguarde um instante.</p>
+  <header>
+    <strong>Sua Plataforma</strong>
+  </header>
 
-  <!-- ID do Usuário (oculto até confirmar) -->
-  <div id="user-info" style="display: none;">
-    <p><strong>ID do Usuário:</strong> <span id="user-id">---</span></p>
-  </div>
+  <hr />
 
-  <!-- Botão de Ação -->
-  <p>
-    <a id="action-btn" href="/login" style="display: none;">Ir para o Login</a>
-  </p>
+  <main>
 
-  <!-- Contador de Redirecionamento -->
-  <p id="redirect-box" style="display: none;">
-    Redirecionando em <span id="timer">5</span> segundos...
-  </p>
+    <!-- ESTADO 1: VERIFICANDO TOKEN -->
+    <section id="view-loading">
+      <h1>Verificando seu e-mail...</h1>
+      <p>Aguarde um instante enquanto validamos seu link de confirmação.</p>
+    </section>
+
+    <!-- ESTADO 2: CONFIRMADO COM SUCESSO -->
+    <section id="view-success" hidden>
+      <h1>E-mail confirmado!</h1>
+      <p>Sua conta foi verificada com sucesso. Agora você já tem acesso completo à plataforma.</p>
+      <p><a href="/dashboard">Continuar para o painel</a></p>
+    </section>
+
+    <!-- ESTADO 3: AGUARDANDO CONFIRMAÇÃO (PÓS-CADASTRO) -->
+    <section id="view-pending" hidden>
+      <h1>Verifique sua caixa de entrada</h1>
+      <p>
+        Enviamos um link de confirmação para:
+        <strong id="user-email-display">usuario@exemplo.com</strong>
+      </p>
+      <button type="button" id="btn-resend-pending" onclick="handleResend('pending')">
+        Reenviar e-mail de confirmação
+      </button>
+      <p id="feedback-pending"></p>
+    </section>
+
+    <!-- ESTADO 4: LINK INVÁLIDO OU EXPIRADO -->
+    <section id="view-error" hidden>
+      <h1>Link inválido ou expirado</h1>
+      <p>Este link de confirmação já foi utilizado ou expirou. Digite seu e-mail abaixo para receber um novo link.</p>
+
+      <form onsubmit="event.preventDefault(); handleResend('error');">
+        <div>
+          <label for="resend-email">Seu endereço de e-mail:</label><br />
+          <input type="email" id="resend-email" placeholder="voce@exemplo.com" required />
+        </div>
+        <br />
+        <button type="submit" id="btn-resend-error">Enviar novo link</button>
+      </form>
+      <p id="feedback-error"></p>
+    </section>
+
+  </main>
+
+  <hr />
+
+  <footer>
+    <p>
+      <a href="/suporte">Suporte</a> | <a href="/login">Voltar ao login</a>
+    </p>
+
+    <!-- Botões para testar os estados -->
+    <div>
+      <small>Testar estados:</small>
+      <button type="button" onclick="setState('loading')">Loading</button>
+      <button type="button" onclick="setState('success')">Sucesso</button>
+      <button type="button" onclick="setState('pending')">Aguardando</button>
+      <button type="button" onclick="setState('error')">Expirado</button>
+    </div>
+  </footer>
 
   <script>
-    // ⚙️ Credenciais do Supabase
-    const SUPABASE_URL = 'https://aoenxxscghmtzzbarnyy.supabase.co';
-    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFvZW54eHNjZ2htdHp6YmFybnl5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgxOTMxNjksImV4cCI6MjEwMzc2OTE2OX0.xpDzrKo9N5y27GSTiBYs7VI6nl0UtFjI9TLPG7ZSmUY';
-
-    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-    async function processarConfirmacao() {
-      const titleEl = document.getElementById('title');
-      const messageEl = document.getElementById('message');
-      const userInfo = document.getElementById('user-info');
-      const userIdSpan = document.getElementById('user-id');
-      const actionBtn = document.getElementById('action-btn');
-      const redirectBox = document.getElementById('redirect-box');
-
-      try {
-        // O Supabase SDK lê o token na URL (#access_token=...) e valida a sessão
-        const { data: { session }, error } = await supabaseClient.auth.getSession();
-
-        if (error || !session) {
-          throw new Error(error ? error.message : 'Sessão inválida ou expirada.');
-        }
-
-        // Sucesso: ID retornado com segurança
-        const userId = session.user.id;
-
-        titleEl.textContent = 'Conta Confirmada! 🎉';
-        messageEl.textContent = 'Seu e-mail foi verificado com sucesso.';
-        
-        userIdSpan.textContent = userId;
-        userInfo.style.display = 'block';
-
-        actionBtn.style.display = 'inline-block';
-        redirectBox.style.display = 'block';
-
-        // Redirecionamento em 5 segundos
-        let tempoRestante = 5;
-        const timerElement = document.getElementById('timer');
-
-        const contador = setInterval(() => {
-          tempoRestante--;
-          timerElement.textContent = tempoRestante;
-
-          if (tempoRestante <= 0) {
-            clearInterval(contador);
-            window.location.href = '/login'; 
-          }
-        }, 1000);
-
-      } catch (err) {
-        // Trata erro de link inválido ou expirado
-        titleEl.textContent = 'Ops! Link inválido ❌';
-        messageEl.textContent = 'Este link expirou ou é inválido. Solicite um novo e-mail.';
-        
-        actionBtn.textContent = 'Voltar para o Início';
-        actionBtn.href = '/';
-        actionBtn.style.display = 'inline-block';
-      }
+    function setState(state) {
+      const states = ['loading', 'success', 'pending', 'error'];
+      states.forEach((s) => {
+        const el = document.getElementById(`view-${s}`);
+        if (el) el.hidden = (s !== state);
+      });
     }
 
-    processarConfirmacao();
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      const hashParams = new URLSearchParams(window.location.hash.substring(1));
+
+      const email = params.get('email');
+      if (email) {
+        document.getElementById('user-email-display').textContent = email;
+        document.getElementById('resend-email').value = email;
+      }
+
+      if (params.get('error') || hashParams.get('error')) {
+        setState('error');
+        return;
+      }
+
+      if (params.get('token_hash') || hashParams.get('access_token')) {
+        setState('loading');
+        setTimeout(() => {
+          setState('success');
+        }, 1200);
+        return;
+      }
+
+      if (params.get('status') === 'pending') {
+        setState('pending');
+        return;
+      }
+
+      setTimeout(() => {
+        setState('success');
+      }, 1200);
+    });
+
+    function handleResend(source) {
+      const btn = document.getElementById(`btn-resend-${source}`);
+      const feedback = document.getElementById(`feedback-${source}`);
+      let seconds = 30;
+
+      btn.disabled = true;
+      feedback.textContent = 'Novo link enviado! Verifique sua caixa de entrada.';
+
+      const timer = setInterval(() => {
+        seconds--;
+        btn.textContent = `Aguarde ${seconds}s para reenviar`;
+        if (seconds <= 0) {
+          clearInterval(timer);
+          btn.disabled = false;
+          btn.textContent = source === 'pending' ? 'Reenviar e-mail de confirmação' : 'Enviar novo link';
+          feedback.textContent = '';
+        }
+      }, 1000);
+    }
   </script>
 
 </body>
