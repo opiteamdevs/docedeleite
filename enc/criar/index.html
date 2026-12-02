@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Encurtador - Doce d'Leite</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f4f5f7;
+      color: #1f2937;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 16px;
+    }
+    .card {
+      background: #ffffff;
+      width: 100%;
+      max-width: 440px;
+      padding: 28px;
+      border-radius: 14px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.06);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.35rem;
+    }
+    p.sub {
+      margin: 0 0 22px;
+      font-size: 0.9rem;
+      color: #6b7280;
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      margin-bottom: 16px;
+      outline: none;
+    }
+    input:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+    .slug-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .slug-row input {
+      margin-bottom: 0;
+      flex: 1;
+    }
+    .btn-sec {
+      background: #e5e7eb;
+      color: #374151;
+      border: none;
+      border-radius: 8px;
+      padding: 0 14px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .btn-sec:hover { background: #d1d5db; }
+    .btn-primary {
+      width: 100%;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .resultado {
+      display: none;
+      margin-top: 20px;
+      padding: 14px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+    }
+    .resultado strong {
+      display: block;
+      font-size: 0.8rem;
+      color: #1e40af;
+      margin-bottom: 6px;
+    }
+    .copy-box {
+      display: flex;
+      gap: 8px;
+    }
+    .copy-box input {
+      margin-bottom: 0;
+      background: #fff;
+      font-size: 0.85rem;
+      color: #111827;
+    }
+    .erro {
+      display: none;
+      margin-top: 14px;
+      padding: 10px 12px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      border-radius: 8px;
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Encurtar Link</h1>
+    <p class="sub">Gere um link curto para compartilhar na rede social.</p>
+
+    <form id="formEncurtador">
+      <label for="urlDestino">URL de destino *</label>
+      <input type="url" id="urlDestino" placeholder="https://exemplo.com/pagina-longa" required>
+
+      <label for="slugName">Nome / Código curto (opcional)</label>
+      <div class="slug-row">
+        <input type="text" id="slugName" placeholder="Ex: promo2026" pattern="[a-zA-Z0-9_-]+">
+        <button type="button" class="btn-sec" id="btnGerar">Aleatório</button>
+      </div>
+
+      <button type="submit" class="btn-primary" id="btnSalvar">Encurtar URL</button>
+    </form>
+
+    <div class="erro" id="boxErro"></div>
+
+    <div class="resultado" id="boxResultado">
+      <strong>Link encurtado pronto:</strong>
+      <div class="copy-box">
+        <input type="text" id="linkPronto" readonly>
+        <button type="button" class="btn-sec" id="btnCopiar">Copiar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BASE_URL = 'https://server.docedleite.com.br';
+    const CHAVE = 'vpx';
+    const DOMINIO_ENCURTADOR = 'https://docedleite.com.br/enc/?redurl=';
+
+    const form = document.getElementById('formEncurtador');
+    const inputUrl = document.getElementById('urlDestino');
+    const inputSlug = document.getElementById('slugName');
+    const btnGerar = document.getElementById('btnGerar');
+    const btnSalvar = document.getElementById('btnSalvar');
+    const boxResultado = document.getElementById('boxResultado');
+    const boxErro = document.getElementById('boxErro');
+    const linkPronto = document.getElementById('linkPronto');
+    const btnCopiar = document.getElementById('btnCopiar');
+
+    function gerarCodigo(tamanho = 5) {
+      const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+      let res = '';
+      for (let i = 0; i < tamanho; i++) {
+        res += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return res;
+    }
+
+    btnGerar.addEventListener('click', () => {
+      inputSlug.value = gerarCodigo(5);
+    });
+
+    btnCopiar.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(linkPronto.value);
+      btnCopiar.textContent = 'Copiado!';
+      setTimeout(() => btnCopiar.textContent = 'Copiar', 2000);
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      boxErro.style.display = 'none';
+      boxResultado.style.display = 'none';
+
+      const destino = inputUrl.value.trim();
+      let name = inputSlug.value.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+
+      if (!name) {
+        name = gerarCodigo(5);
+        inputSlug.value = name;
+      }
+
+      btnSalvar.disabled = true;
+      btnSalvar.textContent = 'Salvando...';
+
+      try {
+        // Endpoint estilo PostgREST / Supabase para inserir na tabela public.url
+        const response = await fetch(`${BASE_URL}/rest/v1/url`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'apikey': CHAVE,
+            'Authorization': `Bearer ${CHAVE}`,
+            'Prefer': 'return=representation'
+          },
+          body: JSON.stringify({
+            name: name,
+            URL: destino
+          })
+        });
+
+        if (!response.ok) {
+          const errText = await response.text();
+          throw new Error(errText || 'Não foi possível salvar o link (verifique se o código já existe).');
+        }
+
+        linkPronto.value = `${DOMINIO_ENCURTADOR}${encodeURIComponent(name)}`;
+        boxResultado.style.display = 'block';
+      } catch (err) {
+        boxErro.textContent = 'Erro ao encurtar: ' + err.message;
+        boxErro.style.display = 'block';
+      } finally {
+        btnSalvar.disabled = false;
+        btnSalvar.textContent = 'Encurtar URL';
+      }
+    });
+  </script>
+</body>
+</html>
