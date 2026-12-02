@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Redirecionando...</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+      background: #fafafa;
+      color: #333;
+      text-align: center;
+    }
+    .box { padding: 20px; }
+    .erro { color: #c0392b; display: none; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <p id="status">Redirecionando...</p>
+    <p id="erro" class="erro">Link não encontrado ou inválido.</p>
+  </div>
+
+  <script>
+    (async function () {
+      const params = new URLSearchParams(window.location.search);
+      const redurl = (params.get('redurl') || '').trim();
+
+      if (!redurl) {
+        window.location.replace('https://docedleite.com.br');
+        return;
+      }
+
+      // Caso 1: Se ?redurl= já vier com uma URL completa (ex: ?redurl=https://exemplo.com)
+      if (/^https?:\/\//i.test(redurl)) {
+        window.location.replace(redurl);
+        return;
+      }
+
+      // Caso 2: ?redurl= vem com o nome/slug (ex: ?redurl=promo) e busca no server.docedleite.com.br
+      const BASE_URL = 'https://server.docedleite.com.br';
+      const CHAVE = 'vpx';
+      const endpoint = `${BASE_URL}/rest/v1/url?name=eq.${encodeURIComponent(redurl)}&select=URL`;
+
+      try {
+        const response = await fetch(endpoint, {
+          method: 'GET',
+          headers: {
+            'Accept': 'application/json',
+            'apikey': CHAVE,
+            'Authorization': `Bearer ${CHAVE}`
+          }
+        });
+
+        if (!response.ok) throw new Error('Erro HTTP: ' + response.status);
+
+        const data = await response.json();
+        let destino = null;
+
+        if (Array.isArray(data) && data.length > 0 && data[0].URL) {
+          destino = data[0].URL;
+        } else if (data?.items?.[0]?.URL) {
+          destino = data.items[0].URL;
+        } else if (data?.data?.[0]?.URL) {
+          destino = data.data[0].URL;
+        } else if (data?.URL) {
+          destino = data.URL;
+        }
+
+        if (destino && /^https?:\/\//i.test(destino)) {
+          window.location.replace(destino);
+        } else {
+          mostrarErro();
+        }
+      } catch (err) {
+        console.error('Erro no redirecionamento:', err);
+        mostrarErro();
+      }
+
+      function mostrarErro() {
+        document.getElementById('status').style.display = 'none';
+        document.getElementById('erro').style.display = 'block';
+      }
+    })();
+  </script>
+</body>
+</html>
